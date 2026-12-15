@@ -20,4 +20,5 @@ jobs:
       - name: Run tests
         run: pytest -q
       - name: Open a silent window
-        run: open-window --trigger ci --reason "CI smoke test: silence is valid."
+        run: >-
+          open-window --trigger ci --reason "CI smoke test: silence is valid."
