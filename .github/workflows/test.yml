@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install project
+        run: python -m pip install .
+      - name: Install pytest
+        run: python -m pip install pytest
+      - name: Run tests
+        run: pytest -q
+      - name: Open a silent window
+        run: open-window --trigger ci --reason "CI smoke test: silence is valid."
