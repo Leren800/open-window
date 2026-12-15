@@ -1,0 +1,9 @@
+[project]
+name = "open-window"
+version = "0.1.0"
+description = "A tiny, auditable wake framework for agents."
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+open-window = "open_window.cli:main"
