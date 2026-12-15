@@ -67,3 +67,72 @@ A window can be opened without requiring anyone to speak through it.
 ## Status
 
 Early experiment. v0.1 will prioritize the smallest runnable loop over integrations or elaborate memory systems.
+
+
+## Architecture
+
+```text
+scheduler / caller
+       |
+       v
+   WakeEvent
+       |
+       v
+    Decider  -------- sees only bounded context
+       |
+       +----------+----------+
+       |          |          |
+     speak       act       silent
+       |          |          |
+   Speaker     allowlist     |
+       |          |          |
+       +----------+----------+
+                  |
+                  v
+               record
+```
+
+Responsibilities stay deliberately separate:
+
+- **Scheduler / caller** opens a window. It does not choose an outcome.
+- **Decider** receives the bounded `WakeEvent` and chooses `speak`, `act`, or `silent`.
+- **Host** owns capabilities. A decision to speak or act does not grant permission by itself.
+- **Speaker** is an explicitly supplied output channel.
+- **Action allowlist** maps explicitly permitted action names to host functions. Unlisted actions fail closed.
+- **Recorder** stores the wake, compact decision, and execution result.
+
+### Decision records are not chain-of-thought
+
+Open Window is designed to record observable decision boundaries, not hidden reasoning. A record may contain a short, externally suitable reason supplied by the decider, but it should not request, reconstruct, or persist private chain-of-thought.
+
+The useful audit questions are smaller:
+
+- What bounded context was available?
+- Which outcome was selected?
+- Which capability, if any, was actually allowed and used?
+- What observable result followed?
+
+## Toy decider
+
+`open_window.toy.toy_decider` is intentionally simple and inspectable. It is not an intelligent agent.
+
+Its purpose is to prove that the core does not choose the outcome for the decider:
+
+```text
+context contains "message" -> speak
+context contains "action"  -> act
+otherwise                  -> silent
+```
+
+Keeping this transparent baseline makes later model integrations easier to debug: if the toy decider behaves correctly while a model-backed decider does not, the boundary between framework behavior and model behavior is easier to inspect.
+
+## Current milestone
+
+The minimal framework now has tested paths for all three outcomes:
+
+- silence succeeds without side effects;
+- speech requires an explicitly provided speaker;
+- actions require an explicitly allowed action name;
+- ungranted speech and unlisted actions fail closed.
+
+The next experimental layer is a model-backed `Decider`. The framework will not prescribe which door that decider should choose.
