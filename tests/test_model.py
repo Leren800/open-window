@@ -76,3 +76,77 @@ def test_malformed_model_decisions_fail_closed(response):
 
     with pytest.raises(ValueError):
         run_window(WakeEvent.create(), ModelDecider(provider))
+
+
+def test_model_continuity_decider_asks_before_receiving_history():
+    from open_window.continuity import decide_with_optional_history
+    from open_window.model import ModelContinuityDecider
+
+    class SequenceProvider:
+        def __init__(self):
+            self.requests = []
+
+        def decide(self, request):
+            self.requests.append(request)
+            if len(self.requests) == 1:
+                return {
+                    "outcome": "ask_history",
+                    "history_query": {"question": "What did I leave unfinished?"},
+                }
+            return {
+                "outcome": "speak",
+                "reason": "The requested evidence is relevant.",
+                "message": "Continue the window experiment.",
+            }
+
+    provider = SequenceProvider()
+    wake = WakeEvent.create(context={"topic": "continuity"})
+    seen = []
+
+    decision, trace = decide_with_optional_history(
+        wake,
+        ModelContinuityDecider(provider),
+        retrieve_history=lambda question: seen.append(question) or {"note": "test the bridge"},
+    )
+
+    first, second = provider.requests
+    assert "history_exchange" not in first
+    assert first["continuity"]["history_available"] is True
+    assert "ask_history" in first["allowed_outcomes"]
+    assert seen == ["What did I leave unfinished?"]
+    assert second["history_exchange"] == {
+        "question": "What did I leave unfinished?",
+        "answer": {"note": "test the bridge"},
+    }
+    assert second["continuity"]["history_available"] is False
+    assert "ask_history" not in second["allowed_outcomes"]
+    assert decision.outcome is Outcome.SPEAK
+    assert trace["history_requested"] is True
+
+
+def test_model_continuity_decider_cannot_ask_history_twice():
+    from open_window.continuity import decide_with_optional_history
+    from open_window.model import ModelContinuityDecider
+
+    class GreedyProvider:
+        def decide(self, request):
+            return {
+                "outcome": "ask_history",
+                "history_query": {"question": "One more thing?"},
+            }
+
+    with pytest.raises(ValueError, match="more than once"):
+        decide_with_optional_history(
+            WakeEvent.create(),
+            ModelContinuityDecider(GreedyProvider()),
+            retrieve_history=lambda question: "bounded answer",
+        )
+
+
+def test_model_continuity_query_fails_closed_when_malformed():
+    from open_window.model import ModelContinuityDecider
+
+    provider = FakeProvider({"outcome": "ask_history", "history_query": {}})
+
+    with pytest.raises(ValueError, match="non-empty question"):
+        ModelContinuityDecider(provider).begin(WakeEvent.create())
