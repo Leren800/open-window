@@ -146,3 +146,71 @@ Continuity may have the same shape:
 The experiment is not trying to preserve an unchanging statue of a self.
 
 It is asking whether a path can remain findable enough for a later wake to look back, ask where it came from, and decide what to carry forward.
+
+
+## Retrieval should be a capability, not preload
+
+There is a subtle failure mode in the phrase "retrieve relevant history."
+
+If the host retrieves history before the decider has formed a question, the host has already decided which parts of the past are relevant. The wake is then shaped by a retrieval policy before it has had a chance to express what, if anything, it wants to know.
+
+A cleaner experiment treats history access as an explicit host capability:
+
+```text
+minimal wake
+    |
+    v
+present decision
+    |
+    +--> no history needed --> speak | act | silent
+    |
+    +--> ask_history(question)
+              |
+              v
+       bounded retrieval
+              |
+              v
+       returned evidence
+              |
+              v
+        final decision
+```
+
+This preserves an important asymmetry:
+
+- the host may advertise that history is available;
+- the decider supplies the question;
+- the host controls the retrieval boundary;
+- retrieved history is evidence, not an instruction;
+- asking is optional.
+
+The archive should not silently answer a question the present wake never asked.
+
+## A bounded continuity session
+
+The current v0.1 loop is intentionally one decision long. That is useful for ordinary wakes, but it cannot yet express the sequence "ask yesterday, receive an answer, then decide."
+
+The smallest continuity experiment therefore needs a bounded session rather than an open-ended agent loop.
+
+A candidate contract:
+
+1. Start with one minimal wake and an advertised `ask_history` capability.
+2. The first decision may finish normally or request `ask_history` with one externally inspectable question.
+3. The host performs a bounded retrieval and returns the result as evidence.
+4. The decider gets one final decision with that evidence appended to the session context.
+5. No second history query is allowed in the same session.
+6. The final decision remains `speak | act | silent`.
+7. Record the question, retrieval boundary, returned source references, and final outcome—not hidden reasoning.
+
+The hard limit is part of the experiment, not merely an implementation convenience. Without it, "continuity retrieval" quietly becomes a general-purpose autonomous tool loop.
+
+A useful invariant is:
+
+> **The present chooses whether to look back; the host chooses how far the window can open.**
+
+This also suggests a testable distinction between two experiments:
+
+- **preloaded retrieval**: the host selects supposedly relevant history before the first decision;
+- **question-first retrieval**: the decider must first form a question without seeing the archive contents.
+
+Comparing those conditions may reveal how much the retrieval mechanism itself shapes the apparent continuity signal.
