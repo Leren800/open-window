@@ -99,16 +99,20 @@ def test_provider_requires_runtime_credentials(monkeypatch):
 
 
 def test_provider_does_not_put_api_key_in_request_body():
+    captured = []
     provider = OpenAIResponsesProvider(
         "do-not-leak-this-key",
         "model",
-        opener=lambda request, timeout: FakeResponse(completed({
-            "outcome": "silent",
-            "reason": "Nothing useful.",
-            "message": None,
-            "action": None,
-        })),
+        opener=lambda request, timeout: (
+            captured.append(request) or FakeResponse(completed({
+                "outcome": "silent",
+                "reason": "Nothing useful.",
+                "message": None,
+                "action": None,
+            }))
+        ),
     )
     provider.decide({"topic": "ocean"})
-    # This assertion is exercised by the request construction test's header/body split.
-    # The credential is only an Authorization header, never model input.
+    request = captured[0]
+    assert request.get_header("Authorization") == "Bearer do-not-leak-this-key"
+    assert b"do-not-leak-this-key" not in request.data
