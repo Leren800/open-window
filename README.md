@@ -136,3 +136,36 @@ The minimal framework now has tested paths for all three outcomes:
 - ungranted speech and unlisted actions fail closed.
 
 The next experimental layer is a model-backed `Decider`. The framework will not prescribe which door that decider should choose.
+
+## Model-backed leisure sessions
+
+A model-backed decider can be connected through the provider-neutral `ModelDecider`.
+The optional `OpenAIResponsesProvider` uses the Responses API with Structured
+Outputs, so each decision is returned in a strict JSON schema. Refusals,
+incomplete responses, malformed decisions, and unapproved actions fail closed.
+
+The real-model walkthrough deliberately uses local mock tools only:
+
+```bash
+export OPENAI_API_KEY="your-key"
+export OPENAI_MODEL="your-structured-output-capable-model"
+python examples/openai_model_session.py
+```
+
+On PowerShell:
+
+```powershell
+$env:OPENAI_API_KEY = "your-key"
+$env:OPENAI_MODEL = "your-structured-output-capable-model"
+python examples/openai_model_session.py
+```
+
+Optional `OPENAI_BASE_URL` can override the API base URL. Keep credentials in
+environment variables or a local secret manager; never commit them. Each
+decision makes one model API request, so the session's decision and time limits
+also bound the number of model calls. The example sends its bounded context to
+the model provider; do not put private or sensitive material in that context
+unless you have reviewed the provider and data-handling requirements.
+
+The automated tests use fake providers and never call the network. The live
+example makes model requests but its Garden and book tools remain local fixtures.
